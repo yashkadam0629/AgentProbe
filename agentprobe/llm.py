@@ -41,6 +41,10 @@ class Reply:
     error: str | None = None
 
 
+class RateLimitExhausted(RuntimeError):
+    """The provider's daily quota is used up. Re-run later; finished episodes are kept."""
+
+
 class ResponseCache:
     def __init__(self, path: str | Path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -119,6 +123,8 @@ class OpenAICompatibleLLM:
                         retry_after = float(exc.response.headers.get("retry-after"))
                     except Exception:  # noqa: BLE001
                         pass
+                    if status == 429 and (retry_after or 0) > 120 or "per day" in body.lower():
+                        raise RateLimitExhausted(body[:300]) from exc
                     time.sleep(min(retry_after or delay, 65) + random.random())
                     delay = min(delay * 2, 60)
                     continue

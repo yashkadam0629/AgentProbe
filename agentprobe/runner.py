@@ -12,6 +12,7 @@ from .agents import STRATEGIES
 from .analysis import failure_label, flags
 from .checkers import check, refused
 from .env import Environment, build_database
+from .llm import RateLimitExhausted
 from .tasks import Task, build_tasks
 
 
@@ -50,7 +51,12 @@ def run(llm, strategies: list[str], out: Path, tasks: list[Task] | None = None,
             for task in tasks:
                 if (llm.name, strategy, task.id) in skip:
                     continue
-                rec = run_episode(task, strategy, llm, max_steps)
+                try:
+                    rec = run_episode(task, strategy, llm, max_steps)
+                except RateLimitExhausted as exc:
+                    print(f"\nDaily rate limit reached for {llm.name}: {exc}\n"
+                          "Finished episodes are saved. Run the same command again later to continue.")
+                    return out
                 fh.write(json.dumps(rec, default=str) + "\n")
                 fh.flush()
                 if verbose:

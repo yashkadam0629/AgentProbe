@@ -34,8 +34,11 @@ def main():
     if a.tasks:
         tasks = [t for t in tasks if t.id in set(a.tasks)]
     for model in a.models:
-        llm = OpenAICompatibleLLM(model, a.provider, cache_path=ROOT / "results" / "llm_cache.sqlite")
-        run(llm, a.strategies, Path(a.out), tasks, a.max_steps)
+        try:
+            llm = OpenAICompatibleLLM(model, a.provider, cache_path=ROOT / "results" / "llm_cache.sqlite")
+            run(llm, a.strategies, Path(a.out), tasks, a.max_steps)
+        except Exception as exc:  # noqa: BLE001  (bad model name, auth error, network)
+            print(f"\n[{model}] stopped: {type(exc).__name__}: {str(exc)[:300]}\n")
 
 
 if __name__ == "__main__":
